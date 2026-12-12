@@ -14,6 +14,11 @@ function csrf() {
 
 export function registerComponents(Alpine) {
     /*
+     * Règle : dans une méthode appelée par un événement (x-on), « this.$el » désigne
+     * l'élément qui a reçu l'événement (bouton, lien, zone de saisie), pas la racine
+     * x-data. Les data-* sont sur la racine : on lit donc toujours « this.$root ».
+     */
+    /*
      * Bascule Clair / Sombre / Système (cahier § 9).
      * - Site public : cookie de préférence (aucun suivi), lu par le serveur.
      * - Dashboard : enregistrement sur le compte (data-save-url) + copie locale.
@@ -21,7 +26,7 @@ export function registerComponents(Alpine) {
     Alpine.data('themeSwitcher', () => ({
         theme: 'system',
         init() {
-            this.theme = this.$el.dataset.theme || 'system';
+            this.theme = this.$root.dataset.theme || 'system';
             window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
                 if (this.theme === 'system') applyTheme('system');
             });
@@ -44,7 +49,7 @@ export function registerComponents(Alpine) {
             applyTheme(theme);
             const maxAge = 60 * 60 * 24 * 365;
             document.cookie = `theme=${theme}; path=/; max-age=${maxAge}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
-            const url = this.$el.dataset.saveUrl;
+            const url = this.$root.dataset.saveUrl;
             if (url) {
                 fetch(url, {
                     method: 'PUT',
@@ -72,7 +77,7 @@ export function registerComponents(Alpine) {
         value: '',
         personal: [],
         init() {
-            this.personal = (this.$el.dataset.personal || '').toLowerCase().split(/[\s@._-]+/).filter((t) => t.length >= 3);
+            this.personal = (this.$root.dataset.personal || '').toLowerCase().split(/[\s@._-]+/).filter((t) => t.length >= 3);
             this.personal.push('yewtod');
         },
         get okLength() { return this.value.length >= 12 && this.value.length <= 128; },
@@ -107,7 +112,7 @@ export function registerComponents(Alpine) {
     /* Téléchargement des codes de secours (fichier texte généré localement). */
     Alpine.data('recoveryCodes', () => ({
         download() {
-            const codes = JSON.parse(this.$el.dataset.codes || '[]');
+            const codes = JSON.parse(this.$root.dataset.codes || '[]');
             const text = `Codes de secours ${document.title}\nChaque code ne fonctionne qu'une fois.\n\n${codes.join('\n')}\n`;
             const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
             const a = document.createElement('a');
@@ -143,7 +148,7 @@ export function registerComponents(Alpine) {
     Alpine.data('toasts', () => ({
         items: [],
         init() {
-            const initial = JSON.parse(this.$el.dataset.initial || '[]');
+            const initial = JSON.parse(this.$root.dataset.initial || '[]');
             initial.forEach((t) => this.push(t));
             window.addEventListener('toast', (e) => this.push(Array.isArray(e.detail) ? e.detail[0] : e.detail));
         },
@@ -163,9 +168,9 @@ export function registerComponents(Alpine) {
      */
     Alpine.data('wireCall', () => ({
         withValue(event) {
-            const arg = this.$el.dataset.arg;
+            const arg = this.$root.dataset.arg;
             const args = arg !== undefined ? [Number(arg), event.target.value] : [event.target.value];
-            this.$wire[this.$el.dataset.method](...args);
+            this.$wire[this.$root.dataset.method](...args);
         },
     }));
 
@@ -214,7 +219,7 @@ export function registerComponents(Alpine) {
             const io = new IntersectionObserver((entries) => {
                 if (entries.some((e) => e.isIntersecting)) { this.shown = true; io.disconnect(); }
             }, { rootMargin: '0px 0px -10% 0px' });
-            io.observe(this.$el);
+            io.observe(this.$root);
         },
         get revealClass() { return this.shown ? 'reveal-in' : 'reveal-init'; },
     }));
@@ -232,9 +237,16 @@ export function registerComponents(Alpine) {
      */
     Alpine.data('richText', () => ({
         timer: null,
+        // Pendant la frappe : envoi différé de 250 ms (évite une mise à jour par touche).
         sync() {
             clearTimeout(this.timer);
-            this.timer = setTimeout(() => this.$wire.$set(this.$el.dataset.model, this.$refs.area.innerHTML, false), 250);
+            this.timer = setTimeout(() => this.flush(), 250);
+        },
+        // À la sortie du champ (clic sur « Enregistrer » compris) : envoi immédiat, sinon
+        // les dernières frappes partiraient après la requête d'enregistrement.
+        flush() {
+            clearTimeout(this.timer);
+            this.$wire.$set(this.$root.dataset.model, this.$refs.area.innerHTML, false);
         },
         exec(event) {
             const cmd = event.currentTarget.dataset.cmd;
@@ -246,7 +258,7 @@ export function registerComponents(Alpine) {
             } else if (map[cmd]) {
                 document.execCommand(map[cmd][0], false, map[cmd][1] ?? null);
             }
-            this.sync();
+            this.flush();
         },
     }));
 
@@ -282,7 +294,7 @@ export function registerComponents(Alpine) {
     Alpine.data('copyText', () => ({
         copied: false,
         async copy() {
-            const text = this.$el.dataset.text || '';
+            const text = this.$root.dataset.text || '';
             try { await navigator.clipboard.writeText(text); this.copied = true; setTimeout(() => (this.copied = false), 2000); } catch (e) { /* navigateur sans presse-papiers */ }
         },
     }));
@@ -303,14 +315,14 @@ export function registerComponents(Alpine) {
         select(event) {
             event.preventDefault();
             this.show(Number(event.currentTarget.dataset.index));
-            const panel = this.$el.querySelector(`.toc-panel[data-index="${event.currentTarget.dataset.index}"]`);
+            const panel = this.$root.querySelector(`.toc-panel[data-index="${event.currentTarget.dataset.index}"]`);
             panel?.focus({ preventScroll: true });
             if (window.innerWidth < 768) panel?.scrollIntoView({ block: 'start' });
         },
         show(index) {
-            this.$el.querySelectorAll('.toc-panel').forEach((p) => { p.hidden = Number(p.dataset.index) !== index; });
+            this.$root.querySelectorAll('.toc-panel').forEach((p) => { p.hidden = Number(p.dataset.index) !== index; });
             // Onglets ARIA (role=tab) : aria-selected ; liste de liens (sommaire) : aria-current.
-            this.$el.querySelectorAll('.toc-tab').forEach((t) => {
+            this.$root.querySelectorAll('.toc-tab').forEach((t) => {
                 const on = Number(t.dataset.index) === index;
                 if (t.getAttribute('role') === 'tab') t.setAttribute('aria-selected', String(on));
                 else if (on) t.setAttribute('aria-current', 'true');
@@ -323,7 +335,7 @@ export function registerComponents(Alpine) {
     Alpine.data('shareNative', () => ({
         label: 'Partager',
         async share() {
-            const { title, url } = this.$el.dataset;
+            const { title, url } = this.$root.dataset;
             if (navigator.share) {
                 try { await navigator.share({ title, url }); } catch (e) { /* partage annulé */ }
                 return;
@@ -336,7 +348,7 @@ export function registerComponents(Alpine) {
     Alpine.data('autoSubmit', () => ({
         submit(event) {
             if (event.target.type === 'search' || event.target.type === 'date') return;
-            this.$el.requestSubmit();
+            this.$root.requestSubmit();
         },
     }));
 

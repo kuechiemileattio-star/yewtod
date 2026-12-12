@@ -126,7 +126,7 @@
                                     <button type="button" class="btn-ghost min-h-10 px-2 text-xs" data-cmd="{{ $cmd }}" x-on:click="exec">{{ $label }}</button>
                                 @endforeach
                             </div>
-                            <div x-ref="area" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texte de la section {{ $i + 1 }}" x-on:input="sync" x-on:blur="sync"
+                            <div x-ref="area" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texte de la section {{ $i + 1 }}" x-on:input="sync" x-on:blur="flush"
                                  class="prose-yewtod min-h-40 px-3 py-2 focus:outline-none">{!! $sanitizer->clean($section['content'] ?? '') !!}</div>
                         </div>
                     </div>
