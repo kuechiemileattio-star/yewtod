@@ -324,3 +324,16 @@ describe('vidéos', function () {
             ->and(VideoEmbed::parse('https://vimeo.com/123456789')['kind'])->toBe('vimeo');
     });
 });
+
+it('affiche toutes les sections d\'un article avec un sommaire à ancres (D80)', function () {
+    $content = work(force: [
+        'sections' => [
+            ['title' => 'Première partie', 'content' => '<p>Texte un</p>'],
+            ['title' => 'Deuxième partie', 'content' => '<p>Texte deux</p>'],
+        ],
+    ]);
+
+    $this->get($content->publicUrl())->assertOk()
+        ->assertSeeInOrder(['href="#section-1"', 'href="#section-2"', 'id="section-1"', 'Texte un', 'id="section-2"', 'Texte deux'], false)
+        ->assertDontSee('role="tabpanel"', false);
+});

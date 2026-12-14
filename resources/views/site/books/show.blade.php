@@ -42,17 +42,18 @@
             </aside>
 
             <div class="min-w-0">
-                {{-- Onglets : sans JavaScript, les trois panneaux s'affichent à la suite. --}}
+                {{-- Sommaire de la fiche (D80) : les trois parties restent affichées, les liens y font défiler. --}}
                 <div x-data="sectionToc">
-                    <div class="-mx-4 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0" role="tablist" aria-label="Sections de la fiche">
-                        <div class="flex min-w-max gap-1">
+                    <nav class="sticky top-[68px] z-20 -mx-4 border-b border-line bg-page px-4 sm:mx-0 sm:px-0" aria-label="Parties de la fiche">
+                        <ul data-toc-bar class="flex min-w-0 gap-1 overflow-x-auto">
                             @foreach ($tabs as $i => $label)
-                                <a href="#onglet-{{ $i }}" role="tab" data-index="{{ $i }}" x-on:click="select" aria-selected="{{ $i === 0 ? 'true' : 'false' }}"
-                                   class="toc-tab inline-flex min-h-11 items-center border-b-2 border-transparent px-4 text-sm font-semibold text-muted hover:text-ink aria-selected:border-accent aria-selected:text-ink">{{ $label }}</a>
+                                <li class="shrink-0"><a href="#onglet-{{ $i }}" data-index="{{ $i }}" x-on:click="select"
+                                   class="toc-tab inline-flex min-h-11 items-center border-b-2 border-transparent px-4 text-sm font-semibold text-muted hover:text-ink aria-[current=true]:border-accent aria-[current=true]:text-ink">{{ $label }}</a></li>
                             @endforeach
-                        </div>
-                    </div>
-                    <section id="onglet-0" class="toc-panel pt-6" data-index="0" role="tabpanel" tabindex="-1" aria-label="Description">
+                        </ul>
+                    </nav>
+                    <section id="onglet-0" class="toc-panel scroll-mt-32 pt-6 focus:outline-none" data-index="0" tabindex="-1" aria-labelledby="titre-description">
+                        <h2 id="titre-description" class="mb-3 text-2xl font-bold">Description</h2>
                         @if ($book->summary)<p class="font-serif text-xl leading-relaxed">{{ $book->summary }}</p>@endif
                         @if ($book->description)<div class="mt-4 whitespace-pre-line">{{ $book->description }}</div>@endif
                         @if ($book->excerpts)
@@ -72,7 +73,8 @@
                             </ol>
                         @endif
                     </section>
-                    <section id="onglet-1" class="toc-panel pt-6" data-index="1" role="tabpanel" tabindex="-1" aria-label="Livre électronique">
+                    <section id="onglet-1" class="toc-panel mt-10 scroll-mt-32 border-t border-line pt-8 focus:outline-none" data-index="1" tabindex="-1" aria-labelledby="titre-ebook">
+                        <h2 id="titre-ebook" class="mb-3 text-2xl font-bold">Livre électronique</h2>
                         @if ($book->ebook_description)<p class="whitespace-pre-line">{{ $book->ebook_description }}</p>@endif
                         <div class="mt-4 flex flex-wrap gap-2">
                             @if ($book->ebook_path)<a href="{{ route('books.ebook', $book->slug) }}" target="_blank" rel="noopener" class="btn-primary"><x-icon name="book" class="size-4" /> Lire le PDF</a>@endif
@@ -82,8 +84,9 @@
                             <p class="text-muted">Aucune version électronique n'est proposée pour ce livre.</p>
                         @endif
                     </section>
-                    <section id="onglet-2" class="toc-panel pt-6" data-index="2" role="tabpanel" tabindex="-1" aria-label="Auteur">
-                        <h2 class="text-2xl font-bold">{{ $book->author }}</h2>
+                    <section id="onglet-2" class="toc-panel mt-10 scroll-mt-32 border-t border-line pt-8 focus:outline-none" data-index="2" tabindex="-1" aria-labelledby="titre-auteur">
+                        <p class="kicker">Auteur</p>
+                        <h2 id="titre-auteur" class="mt-1 text-2xl font-bold">{{ $book->author }}</h2>
                         <p class="mt-3 whitespace-pre-line">{{ $book->author_bio ?: 'Biographie à venir.' }}</p>
                     </section>
                 </div>

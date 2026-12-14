@@ -19,3 +19,11 @@ it('envoie le texte riche immédiatement quand le champ perd le focus', function
     expect($view)->toContain('x-on:blur="flush"')
         ->and(file_get_contents(resource_path('js/components.js')))->toContain('flush()');
 });
+
+it('garde toutes les sections affichées : le sommaire fait défiler, il ne masque rien (D80)', function () {
+    $js = file_get_contents(resource_path('js/components.js'));
+    $toc = substr($js, strpos($js, "Alpine.data('sectionToc'"), 2500);
+
+    expect($toc)->not->toContain('.hidden =')
+        ->and($toc)->toContain('scrollIntoView');
+});

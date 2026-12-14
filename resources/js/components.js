@@ -311,22 +311,36 @@ export function registerComponents(Alpine) {
      * toutes les sections s'affichent ; avec, seule la section choisie reste.
      */
     Alpine.data('sectionToc', () => ({
-        init() { this.show(0); },
-        select(event) {
-            event.preventDefault();
-            this.show(Number(event.currentTarget.dataset.index));
-            const panel = this.$root.querySelector(`.toc-panel[data-index="${event.currentTarget.dataset.index}"]`);
-            panel?.focus({ preventScroll: true });
-            if (window.innerWidth < 768) panel?.scrollIntoView({ block: 'start' });
+        // Toutes les sections restent affichées (D80) : le sommaire fait défiler jusqu'à la
+        // section choisie et indique, pendant la lecture, celle qui est à l'écran.
+        init() {
+            const panels = [...this.$root.querySelectorAll('.toc-panel')];
+            if (!panels.length || !('IntersectionObserver' in window)) return;
+            this.setCurrent(0);
+            const io = new IntersectionObserver((entries) => {
+                const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+                if (visible.length) this.setCurrent(Number(visible[0].target.dataset.index));
+            }, { rootMargin: '-25% 0px -65% 0px' });
+            panels.forEach((p) => io.observe(p));
         },
-        show(index) {
-            this.$root.querySelectorAll('.toc-panel').forEach((p) => { p.hidden = Number(p.dataset.index) !== index; });
-            // Onglets ARIA (role=tab) : aria-selected ; liste de liens (sommaire) : aria-current.
+        select(event) {
+            const index = event.currentTarget.dataset.index;
+            const panel = this.$root.querySelector(`.toc-panel[data-index="${index}"]`);
+            if (!panel) return; // lien d'ancre ordinaire
+            event.preventDefault();
+            const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            panel.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+            panel.focus({ preventScroll: true });
+            history.replaceState(null, '', '#' + panel.id);
+            this.setCurrent(Number(index));
+        },
+        setCurrent(index) {
             this.$root.querySelectorAll('.toc-tab').forEach((t) => {
-                const on = Number(t.dataset.index) === index;
-                if (t.getAttribute('role') === 'tab') t.setAttribute('aria-selected', String(on));
-                else if (on) t.setAttribute('aria-current', 'true');
-                else t.removeAttribute('aria-current');
+                if (Number(t.dataset.index) !== index) { t.removeAttribute('aria-current'); return; }
+                t.setAttribute('aria-current', 'true');
+                // Barre horizontale (mobile) : garder le lien actif visible sans faire bouger la page.
+                const bar = t.closest('[data-toc-bar]');
+                if (bar && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: t.offsetLeft - 16, behavior: 'smooth' });
             });
         },
     }));
